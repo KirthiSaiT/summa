@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StegoCrypt | User-Friendly Workflow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Orbitron:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f0c29;
+            background: -webkit-linear-gradient(to right, #24243e, #302b63, #0f0c29);
+            background: linear-gradient(to right, #24243e, #302b63, #0f0c29);
+        }
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        .main-card {
+            background: rgba(23, 23, 33, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        /* Tabs */
+        .tab-button {
+            transition: all 0.3s ease;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-button.active {
+            color: #00c6ff;
+            border-bottom-color: #00c6ff;
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.5s ease-out forwards; }
+        /* Stepper */
+        .stepper { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+        .step { display: flex; align-items: center; flex-direction: column; position: relative; z-index: 1; }
+        .step-circle {
+            width: 3rem; height: 3rem; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 1.25rem;
+            background-color: #374151; border: 2px solid #4b5563;
+            color: #9ca3af; transition: all 0.4s ease;
+        }
+        .step.active .step-circle { background-color: #00c6ff; border-color: #00c6ff; color: white; }
+        .step.completed .step-circle { background-color: #16a34a; border-color: #16a34a; color: white; }
+        .step-title { margin-top: 0.5rem; font-weight: 600; font-size: 0.875rem; color: #9ca3af; }
+        .step.active .step-title, .step.completed .step-title { color: white; }
+        .stepper-line { flex: 1; height: 2px; background-color: #4b5563; margin: 0 -1.5rem; transform: translateY(-1.25rem); }
+        /* Step Content */
+        .step-content { display: none; }
+        .step-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px)} to { opacity: 1; transform: translateY(0)} }
+        /* Other styles */
+        .output-box { position: relative; background-color: rgba(0,0,0,0.2); padding: 0.75rem; border-radius: 0.5rem; font-family: monospace; min-height: 40px; word-break: break-all; }
+        .input-from-prev-step { border-left: 3px solid #00c6ff; padding-left: 1rem; opacity: 0.8; }
+        .binary-matrix-container table { width: 100%; border-collapse: separate; border-spacing: 0.5rem; }
+        .binary-matrix-cell { border: 1px solid rgba(255,255,255,0.3); padding: 0.5rem; border-radius: 0.25rem; font-family: monospace; background-color: rgba(0,0,0,0.2); text-align: center; }
+        .key-matrix { font-family: monospace; display: flex; flex-direction: column; align-items: center; min-height: 50px; }
+        .matrix-row { display: flex; gap: 1rem; }
+        .matrix-cell { width: 3ch; text-align: center; }
+        .notification { position: fixed; bottom: 20px; right: 20px; padding: 1rem 1.5rem; border-radius: 0.5rem; color: white; z-index: 1000; transform: translateX(120%); transition: transform 0.5s ease-in-out; }
+        .notification.show { transform: translateX(0); }
+        .notification.success { background-color: #16a34a; }
+        .notification.error { background-color: #dc2626; }
+        canvas { max-width: 100%; height: auto; border-radius: 0.5rem; border: 2px dashed rgba(255, 255, 255, 0.2); }
+    </style>
+</head>
+<body class="text-gray-200 p-4">
+
+    <div class="container mx-auto">
+        <header class="text-center mb-6">
+            <h1 class="text-4xl md:text-5xl font-orbitron text-white tracking-widest">STEGOCRYPT</h1>
+            <p class="text-lg text-cyan-300 mt-2">A Multi-Layer Steganography Tool</p>
+        </header>
+
+        <div class="main-card p-4 sm:p-8 rounded-xl shadow-2xl max-w-4xl mx-auto">
+            <div class="flex border-b border-gray-700 mb-6">
+                <button data-tab="encrypt" class="tab-button active text-lg font-bold py-2 px-6">Encrypt & Hide</button>
+                <button data-tab="decode" class="tab-button text-lg font-bold py-2 px-6">Extract & Decode</button>
+            </div>
+
+            <div id="encrypt-content" class="tab-content active">
+                <div class="stepper" id="encrypt-stepper">
+                    <div class="step active" data-step="1"> <div class="step-circle">1</div> <div class="step-title">Hill Cipher</div> </div>
+                    <div class="stepper-line"></div>
+                    <div class="step" data-step="2"> <div class="step-circle">2</div> <div class="step-title">SDES</div> </div>
+                    <div class="stepper-line"></div>
+                    <div class="step" data-step="3"> <div class="step-circle">3</div> <div class="step-title">Steganography</div> </div>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="step-content active" data-step-content="1">
+                        <div class="space-y-4 p-4 rounded-lg bg-gray-800/20">
+                            <h3 class="font-semibold text-lg text-cyan-300">Step 1: Encrypt with Hill Cipher</h3>
+                            <div><label for="plainText">Secret Message</label><textarea id="plainText" rows="2" class="w-full mt-1 p-2 rounded bg-gray-900/50 border-gray-600" placeholder="Your secret message..."></textarea></div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label>Matrix Size</label><div class="flex gap-4 mt-1"><label class="flex items-center gap-2"><input type="radio" name="hillSizeEncode" value="2" checked> 2x2</label><label class="flex items-center gap-2"><input type="radio" name="hillSizeEncode" value="3"> 3x3</label></div></div>
+                                <div><label for="hillKey">Hill Cipher Key</label><input type="text" id="hillKey" maxlength="4" class="w-full mt-1 p-2 rounded bg-gray-900/50 border-gray-600 font-mono" placeholder="e.g., HILL"></div>
+                            </div>
+                            <div id="keyMatrixDisplayEncode" class="key-matrix output-box"></div>
+                            <button id="hillEncryptBtn" class="w-full py-2 px-4 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700">Generate Hill Cipher & 8-Bit Matrix</button>
+                            <div class="space-y-2">
+                                <label><strong>Outputs for Next Step:</strong></label>
+                                <div><label class="text-sm text-gray-400">Ciphertext:</label><div id="hillCipherOutputText" class="output-box mt-1"></div></div>
+                                <div><label class="text-sm text-gray-400">8-bit Matrix:</label><div id="hillBinaryBlocksContainer" class="binary-matrix-container output-box mt-1"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="step-content" data-step-content="2">
+                        <div class="space-y-4 p-4 rounded-lg bg-gray-800/20">
+                            <h3 class="font-semibold text-lg text-cyan-300">Step 2: Encrypt with SDES</h3>
+                             <div class="input-from-prev-step space-y-2">
+                                <label class="text-sm text-gray-400">Input from Stage 1 (Ciphertext):</label><div id="sdesInputText" class="output-box"></div>
+                                <label class="text-sm text-gray-400">Input from Stage 1 (8-bit Matrix):</label><div id="sdesInputMatrix" class="binary-matrix-container output-box"></div>
+                             </div>
+                            <div><label for="sdesKey">10-Bit SDES Key</label><input type="text" id="sdesKey" maxlength="10" class="w-full mt-1 p-2 rounded bg-gray-900/50 border-gray-600" placeholder="e.g., 1010000010"></div>
+                            <div class="flex gap-4"><button id="encryptBackTo1Btn" class="w-1/3 py-2 px-4 rounded-lg font-bold bg-gray-600 hover:bg-gray-700">Back</button><button id="sdesProcessBtn" class="w-2/3 py-2 px-4 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700">Process with SDES</button></div>
+                            <div><label><strong>Output for Next Step:</strong></label><div class="output-box mt-1" id="finalSdesOutput"></div></div>
+                        </div>
+                    </div>
+                    <div class="step-content" data-step-content="3">
+                        <div class="space-y-4 p-4 rounded-lg bg-gray-800/20">
+                            <h3 class="font-semibold text-lg text-cyan-300">Step 3: Hide in Image</h3>
+                             <div class="input-from-prev-step"><label class="text-sm text-gray-400">Input from Stage 2 (Data to Hide):</label><div id="stegoInputBinary" class="output-box mt-1"></div></div>
+                            <div><label for="coverImageUpload">Upload Carrier Image</label><input type="file" id="coverImageUpload" accept="image/png" class="w-full mt-1 text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-cyan-50 file:text-cyan-700 hover:file:bg-cyan-100"></div>
+                            <canvas id="coverCanvas" class="hidden"></canvas>
+                            <div class="flex gap-4"><button id="encryptBackTo2Btn" class="w-1/3 py-2 px-4 rounded-lg font-bold bg-gray-600 hover:bg-gray-700">Back</button><button id="stegoHideBtn" class="w-2/3 py-2 px-4 rounded-lg font-bold text-white bg-green-600 hover:bg-green-700">Hide in Image</button></div>
+                             <div class="mt-2"><label><strong>Final Output (Stego-Image):</strong></label><canvas id="stegoCanvas" class="hidden mt-1"></canvas></div>
+                            <a id="downloadLink" download="stego-image.png" class="hidden mt-2 w-full py-2 px-4 rounded-lg font-bold text-center bg-green-500 hover:bg-green-600 transition-colors block">Download Stego-Image</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="decode-content" class="tab-content">
+                 <div class="stepper" id="decode-stepper">
+                    <div class="step active" data-step="1"> <div class="step-circle">1</div> <div class="step-title">Steganography</div> </div>
+                    <div class="stepper-line"></div>
+                    <div class="step" data-step="2"> <div class="step-circle">2</div> <div class="step-title">SDES</div> </div>
+                    <div class="stepper-line"></div>
+                    <div class="step" data-step="3"> <div class="step-circle">3</div> <div class="step-title">Hill Cipher</div> </div>
+                </div>
+                <div class="space-y-6">
+                    <div class="step-content active" data-step-content="1">
+                         <div class="space-y-4 p-4 rounded-lg bg-gray-800/20">
+                            <h3 class="font-semibold text-lg text-pink-300">Step 1: Extract from Image</h3>
+                            <div><label for="stegoImageUpload">Upload Stego-Image</label><input type="file" id="stegoImageUpload" accept="image/png" class="w-full mt-1 text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-pink-50 file:text-pink-700 hover:file:bg-pink-100"></div>
+                            <canvas id="extractCanvas" class="hidden"></canvas>
+                            <button id="stegoExtractBtn" class="w-full mt-4 py-2 px-4 rounded-lg font-bold text-white bg-pink-600 hover:bg-pink-700">Extract from Image</button>
+                            <div><label><strong>Output for Next Step:</strong></label><div id="extractedBinaryOutput" class="output-box mt-1"></div></div>
+                        </div>
+                    </div>
+                    <div class="step-content" data-step-content="2">
+                         <div class="space-y-4 p-4 rounded-lg bg-gray-800/20">
+                            <h3 class="font-semibold text-lg text-pink-300">Step 2: Decrypt with SDES</h3>
+                            <div class="input-from-prev-step"><label class="text-sm text-gray-400">Input from Stage 1:</label><div id="sdesDecodeInput" class="output-box mt-1"></div></div>
+                            <div><label for="sdesKeyDecode">10-Bit SDES Key</label><input type="text" id="sdesKeyDecode" maxlength="10" class="w-full mt-1 p-2 rounded bg-gray-900/50 border-gray-600" placeholder="Enter key"></div>
+                            <div class="flex gap-4"><button id="decodeBackTo1Btn" class="w-1/3 py-2 px-4 rounded-lg font-bold bg-gray-600 hover:bg-gray-700">Back</button><button id="sdesDecryptBtn" class="w-2/3 mt-0 py-2 px-4 rounded-lg font-bold text-white bg-pink-600 hover:bg-pink-700">Decrypt with SDES</button></div>
+                            <div><label><strong>Output for Next Step:</strong></label><div id="sdesDecryptedOutput" class="output-box mt-1"></div></div>
+                        </div>
+                    </div>
+                    <div class="step-content" data-step-content="3">
+                        <div class="space-y-4 p-4 rounded-lg bg-gray-800/20">
+                            <h3 class="font-semibold text-lg text-pink-300">Step 3: Decrypt with Hill Cipher</h3>
+                             <div class="input-from-prev-step"><label class="text-sm text-gray-400">Input from Stage 2:</label><div id="hillDecodeInput" class="output-box mt-1"></div></div>
+                            <div><label>Hill Cipher Matrix Size</label><div class="flex gap-4 mt-1"><label class="flex items-center gap-2"><input type="radio" name="hillSizeDecode" value="2" checked> 2x2</label><label class="flex items-center gap-2"><input type="radio" name="hillSizeDecode" value="3"> 3x3</label></div></div>
+                            <div><label for="hillKeyDecode">Hill Cipher Key</label><input type="text" id="hillKeyDecode" maxlength="4" class="w-full mt-1 p-2 rounded bg-gray-900/50 border-gray-600 font-mono" placeholder="Enter key"></div>
+                            <div id="keyMatrixDisplayDecode" class="key-matrix output-box"></div>
+                            <div class="flex gap-4"><button id="decodeBackTo2Btn" class="w-1/3 py-2 px-4 rounded-lg font-bold bg-gray-600 hover:bg-gray-700">Back</button><button id="hillDecryptBtn" class="w-2/3 mt-0 py-2 px-4 rounded-lg font-bold text-white bg-pink-600 hover:bg-pink-700">Decrypt with Hill Cipher</button></div>
+                            <div><label><strong>Final Decoded Message:</strong></label><div id="decryptedText" class="output-box mt-1"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="notification" class="notification"></div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // State variables
+    let hillCiphertextResult = '', sdesBinaryResult = '', coverImage = null, extractedSdesBinary = '', decryptedHillCiphertext = '';
+    const getEl = id => document.getElementById(id);
+    
+    // Cipher Implementations (Unchanged)
+    const hillCipher = { /* ... Full Hill Cipher code ... */ mod: (n, m) => ((n % m) + m) % m, modInverse: (a, m) => {a = hillCipher.mod(a, m); for (let x = 1; x < m; x++) { if (hillCipher.mod(a * x, m) === 1) return x; } return null;}, getKeyMatrix: (key, size) => { const matrix = Array(size).fill(0).map(() => Array(size).fill(0)); let k = 0; for (let i = 0; i < size; i++) { for (let j = 0; j < size; j++) { matrix[i][j] = key.charCodeAt(k++) - 65; } } return matrix; }, getDeterminant: (mat, size) => { if (size === 2) { return mat[0][0] * mat[1][1] - mat[0][1] * mat[1][0]; } if (size === 3) { return ( mat[0][0] * (mat[1][1] * mat[2][2] - mat[1][2] * mat[2][1]) - mat[0][1] * (mat[1][0] * mat[2][2] - mat[1][2] * mat[2][0]) + mat[0][2] * (mat[1][0] * mat[2][1] - mat[1][1] * mat[2][0]) ); } return 0; }, getInverseMatrix: (mat, size) => { const det = hillCipher.mod(hillCipher.getDeterminant(mat, size), 26); const detInv = hillCipher.modInverse(det, 26); if (detInv === null) return null; const adj = Array(size).fill(0).map(() => Array(size).fill(0)); if (size === 2) { adj[0][0] = mat[1][1]; adj[0][1] = -mat[0][1]; adj[1][0] = -mat[1][0]; adj[1][1] = mat[0][0]; } else if (size === 3) { for(let i=0; i<3; i++){ for(let j=0; j<3; j++){ adj[j][i] = (mat[(i+1)%3][(j+1)%3] * mat[(i+2)%3][(j+2)%3]) - (mat[(i+1)%3][(j+2)%3] * mat[(i+2)%3][(j+1)%3]); } } } const invMat = Array(size).fill(0).map(() => Array(size).fill(0)); for (let i = 0; i < size; i++) { for (let j = 0; j < size; j++) { invMat[i][j] = hillCipher.mod(adj[i][j] * detInv, 26); } } return invMat; }, transform: (text, key, size, isDecrypt) => { const keyMatrix = hillCipher.getKeyMatrix(key, size); const matrix = isDecrypt ? hillCipher.getInverseMatrix(keyMatrix, size) : keyMatrix; if (!matrix) throw new Error("Key matrix is not invertible."); let processedText = text.toUpperCase().replace(/[^A-Z]/g, ''); while (processedText.length % size !== 0) { processedText += 'X'; } let result = ''; for (let i = 0; i < processedText.length; i += size) { const vector = []; for (let j = 0; j < size; j++) { vector.push(processedText.charCodeAt(i + j) - 65); } const newVector = Array(size).fill(0); for (let row = 0; row < size; row++) { for (let col = 0; col < size; col++) { newVector[row] += matrix[row][col] * vector[col]; } } for (let j = 0; j < size; j++) { result += String.fromCharCode(hillCipher.mod(newVector[j], 26) + 65); } } return result; }};
+    const sdes = { /* ... Full SDES code ... */ encrypt: (text, key) => { const keys = sdes.generateKeys(key); const binary = sdes.textToBin(text); let result = ''; for (let i = 0; i < binary.length; i += 8) { result += sdes.processBlock(binary.substring(i, i + 8), keys, true); } return result; }, decrypt: (binary, key) => { const keys = sdes.generateKeys(key); let result = ''; for (let i = 0; i < binary.length; i += 8) { result += sdes.processBlock(binary.substring(i, i + 8), keys, false); } return sdes.binToText(result); }, generateKeys: (key) => { const P10 = [3, 5, 2, 7, 4, 10, 1, 9, 8, 6], P8 = [6, 3, 7, 4, 8, 5, 10, 9]; const permute = (k, p) => p.map(i => k[i - 1]).join(''); const shift = (k, n) => k.substring(n) + k.substring(0, n); let p10 = permute(key, P10); let l = p10.substring(0, 5), r = p10.substring(5); let k1 = permute(shift(l, 1) + shift(r, 1), P8); let k2 = permute(shift(l, 3) + shift(r, 3), P8); return [k1, k2]; }, processBlock: (block, keys, isEncrypt) => { const IP = [2, 6, 3, 1, 4, 8, 5, 7], IP_INV = [4, 1, 3, 5, 7, 2, 8, 6]; const permute = (k, p) => p.map(i => k[i - 1]).join(''); const [k1, k2] = isEncrypt ? keys : [keys[1], keys[0]]; let ip = permute(block, IP); let l = ip.substring(0, 4), r = ip.substring(4); let f1 = sdes.f_k(r, k1); let xor1 = (parseInt(l, 2) ^ parseInt(f1, 2)).toString(2).padStart(4, '0'); l = r; r = xor1; let f2 = sdes.f_k(r, k2); let xor2 = (parseInt(l, 2) ^ parseInt(f2, 2)).toString(2).padStart(4, '0'); return permute(xor2 + r, IP_INV); }, f_k: (text, key) => { const EP = [4, 1, 2, 3, 2, 3, 4, 1], P4 = [2, 4, 3, 1]; const S0 = [[1, 0, 3, 2], [3, 2, 1, 0], [0, 2, 1, 3], [3, 1, 3, 2]]; const S1 = [[0, 1, 2, 3], [2, 0, 1, 3], [3, 0, 1, 0], [2, 1, 0, 3]]; const permute = (k, p) => p.map(i => k[i - 1]).join(''); let ep = permute(text, EP); let xor = (parseInt(ep, 2) ^ parseInt(key, 2)).toString(2).padStart(8, '0'); let l = xor.substring(0, 4), r = xor.substring(4); let s0_val = S0[parseInt(l[0] + l[3], 2)][parseInt(l[1] + l[2], 2)].toString(2).padStart(2, '0'); let s1_val = S1[parseInt(r[0] + r[3], 2)][parseInt(r[1] + r[2], 2)].toString(2).padStart(2, '0'); return permute(s0_val + s1_val, P4); }, textToBin: t => t.split('').map(c=>c.charCodeAt(0).toString(2).padStart(8,'0')).join(''), binToText: b => b.match(/.{1,8}/g).map(e=>String.fromCharCode(parseInt(e,2))).join('')};
+
+    // --- UI LOGIC (TABS & STEPPERS) ---
+    function setupTabs() {
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', () => {
+                const tab = button.dataset.tab;
+                document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                button.classList.add('active');
+                getEl(`${tab}-content`).classList.add('active');
+            });
+        });
+    }
+
+    function updateStepper(stepperId, step) {
+        const stepper = getEl(stepperId);
+        stepper.querySelectorAll('.step').forEach(s => {
+            const sNum = parseInt(s.dataset.step);
+            s.classList.remove('active', 'completed');
+            if (sNum < step) s.classList.add('completed');
+            if (sNum === step) s.classList.add('active');
+        });
+
+        const contentContainer = stepper.parentElement;
+        contentContainer.querySelectorAll('.step-content').forEach(sc => {
+            sc.classList.remove('active');
+            if (parseInt(sc.dataset.stepContent) === step) {
+                sc.classList.add('active');
+            }
+        });
+    }
+    
+    // --- ENCODE WORKFLOW ---
+    getEl('hillEncryptBtn').addEventListener('click', () => {
+        try {
+            updateStepper('encrypt-stepper', 1); // Reset to step 1 visuals
+            getEl('sdesInputText').textContent = '';
+            getEl('sdesInputMatrix').innerHTML = '';
+            getEl('finalSdesOutput').textContent = '';
+            getEl('stegoInputBinary').textContent = '';
+
+            const hillSize = parseInt(document.querySelector('input[name="hillSizeEncode"]:checked').value);
+            const hillKeyValue = getEl('hillKey').value.toUpperCase();
+            if (!getEl('plainText').value) throw new Error('Please enter a message.');
+            if (!/^[A-Z]+$/.test(hillKeyValue) || hillKeyValue.length !== hillSize * hillSize) throw new Error(`Hill key must be ${hillSize*hillSize} letters.`);
+            if (hillCipher.getInverseMatrix(hillCipher.getKeyMatrix(hillKeyValue, hillSize), hillSize) === null) throw new Error("This Hill Cipher key is not invertible. Try another key (e.g., 'HILL').");
+            
+            hillCiphertextResult = hillCipher.transform(getEl('plainText').value, hillKeyValue, hillSize, false);
+            getEl('hillCipherOutputText').textContent = hillCiphertextResult;
+            
+            const binaryText = sdes.textToBin(hillCiphertextResult);
+            const blocksContainer = getEl('hillBinaryBlocksContainer');
+            blocksContainer.innerHTML = '';
+            const blocks = binaryText.match(/.{1,8}/g) || [];
+            const table = document.createElement('table');
+            const tbody = document.createElement('tbody');
+            for (let i = 0; i < blocks.length; i++) {
+                if (i % 4 === 0) { var tr = tbody.insertRow(); }
+                tr.insertCell().outerHTML = `<td class="binary-matrix-cell">${blocks[i]}</td>`;
+            }
+            table.appendChild(tbody);
+            blocksContainer.appendChild(table);
+            getEl('sdesInputMatrix').innerHTML = blocksContainer.innerHTML; // Carry over
+            getEl('sdesInputText').textContent = hillCiphertextResult; // Carry over text
+            showNotification('Step 1 Complete!', 'success');
+            updateStepper('encrypt-stepper', 2);
+        } catch (e) { showNotification(e.message, 'error'); }
+    });
+    getEl('sdesProcessBtn').addEventListener('click', () => {
+        if (!/^[01]{10}$/.test(getEl('sdesKey').value)) return showNotification('SDES key must be 10 binary digits.', 'error');
+        sdesBinaryResult = sdes.encrypt(hillCiphertextResult, getEl('sdesKey').value);
+        getEl('finalSdesOutput').textContent = sdesBinaryResult;
+        getEl('stegoInputBinary').textContent = sdesBinaryResult; // Carry over
+        showNotification('Step 2 Complete!', 'success');
+        updateStepper('encrypt-stepper', 3);
+    });
+    getEl('stegoHideBtn').addEventListener('click', () => {
+        if (!coverImage) return showNotification('Please upload a carrier image.', 'error');
+        try {
+            const imageData = getEl('coverCanvas').getContext('2d').getImageData(0, 0, coverImage.width, coverImage.height);
+            const data = imageData.data;
+            const dataToHide = sdesBinaryResult.length.toString(2).padStart(32, '0') + sdesBinaryResult;
+            if (dataToHide.length > (data.length / 4 * 3)) throw new Error('Message too large for image.');
+            for (let i = 0; i < data.length; i += 4) { data[i + 3] = 255; }
+            let dataIndex = 0;
+            for (let i = 0; i < data.length && dataIndex < dataToHide.length; i++) {
+                if ((i + 1) % 4 !== 0) { data[i] = (data[i] & 0xFE) | parseInt(dataToHide[dataIndex++], 2); }
+            }
+            const stegoCanvas = getEl('stegoCanvas');
+            stegoCanvas.width = coverImage.width;
+            stegoCanvas.height = coverImage.height;
+            stegoCanvas.getContext('2d').putImageData(imageData, 0, 0);
+            stegoCanvas.classList.remove('hidden');
+            getEl('downloadLink').href = stegoCanvas.toDataURL('image/png');
+            getEl('downloadLink').classList.remove('hidden');
+            showNotification('Encryption complete!', 'success');
+        } catch (e) { showNotification(e.message, 'error'); }
+    });
+    getEl('encryptBackTo1Btn').addEventListener('click', () => { 
+        getEl('finalSdesOutput').textContent = '';
+        getEl('stegoInputBinary').textContent = '';
+        updateStepper('encrypt-stepper', 1); 
+    });
+    getEl('encryptBackTo2Btn').addEventListener('click', () => { 
+        const stegoCanvas = getEl('stegoCanvas');
+        stegoCanvas.getContext('2d').clearRect(0, 0, stegoCanvas.width, stegoCanvas.height);
+        stegoCanvas.classList.add('hidden');
+        getEl('downloadLink').classList.add('hidden');
+        updateStepper('encrypt-stepper', 2); 
+    });
+
+    // --- DECODE WORKFLOW ---
+    getEl('stegoExtractBtn').addEventListener('click', () => {
+        try {
+            updateStepper('decode-stepper', 1);
+            getEl('sdesDecodeInput').textContent = '';
+            getEl('sdesDecryptedOutput').textContent = '';
+            getEl('hillDecodeInput').textContent = '';
+            getEl('decryptedText').textContent = '';
+            if (!getEl('stegoImageUpload').files[0]) throw new Error('Upload a stego-image.');
+            const imageData = getEl('extractCanvas').getContext('2d').getImageData(0, 0, getEl('extractCanvas').width, getEl('extractCanvas').height);
+            const data = imageData.data;
+            let lengthBinary = '';
+            for (let i = 0, c = 0; i < data.length && c < 96; i++) { if ((i + 1) % 4 !== 0) { lengthBinary += (data[i] & 1); c++; } }
+            lengthBinary = lengthBinary.substring(0, 32);
+            const messageLength = parseInt(lengthBinary, 2);
+            if(isNaN(messageLength) || messageLength > data.length) throw new Error("Could not read message from image.");
+            let binary = '';
+            const totalBitsToExtract = 32 + messageLength;
+            for (let i = 0, c = 0; i < data.length && c < totalBitsToExtract; i++) { if ((i + 1) % 4 !== 0) { binary += (data[i] & 1); c++; } }
+            extractedSdesBinary = binary.substring(32);
+            getEl('extractedBinaryOutput').textContent = extractedSdesBinary;
+            getEl('sdesDecodeInput').textContent = extractedSdesBinary; // Carry over
+            showNotification('Step 1 Complete!', 'success');
+            updateStepper('decode-stepper', 2);
+        } catch(e) { showNotification(`Extraction failed: ${e.message}`, 'error'); }
+    });
+    getEl('sdesDecryptBtn').addEventListener('click', () => {
+        const sdesKeyValue = getEl('sdesKeyDecode').value;
+        if (!/^[01]{10}$/.test(sdesKeyValue)) return showNotification('SDES key must be 10 binary digits.', 'error');
+        try {
+            decryptedHillCiphertext = sdes.decrypt(extractedSdesBinary, sdesKeyValue);
+            getEl('sdesDecryptedOutput').textContent = decryptedHillCiphertext;
+            getEl('hillDecodeInput').textContent = decryptedHillCiphertext; // Carry over
+            showNotification('Step 2 Complete!', 'success');
+            updateStepper('decode-stepper', 3);
+        } catch (e) { showNotification(`SDES decryption failed. Check key.`, 'error'); }
+    });
+    getEl('hillDecryptBtn').addEventListener('click', () => {
+        try {
+            const hillSize = parseInt(document.querySelector('input[name="hillSizeDecode"]:checked').value);
+            const hillKeyValue = getEl('hillKeyDecode').value.toUpperCase();
+            if (!/^[A-Z]+$/i.test(hillKeyValue) || hillKeyValue.length !== hillSize * hillSize) throw new Error(`Hill key must be ${hillSize*hillSize} letters.`);
+            const originalText = hillCipher.transform(decryptedHillCiphertext, hillKeyValue, hillSize, true);
+            getEl('decryptedText').textContent = originalText.replace(/X+$/, '');
+            showNotification('Decryption complete!', 'success');
+        } catch(e) { showNotification(`Hill decryption failed: ${e.message}`, 'error'); }
+    });
+    getEl('decodeBackTo1Btn').addEventListener('click', () => {
+        getEl('sdesDecryptedOutput').textContent = '';
+        getEl('hillDecodeInput').textContent = '';
+        getEl('decryptedText').textContent = '';
+        updateStepper('decode-stepper', 1);
+    });
+    getEl('decodeBackTo2Btn').addEventListener('click', () => {
+        getEl('decryptedText').textContent = '';
+        updateStepper('decode-stepper', 2);
+    });
+
+    // --- GENERIC UI HELPERS ---
+    const showNotification = (message, type = 'success') => { const el = getEl('notification'); el.textContent = message; el.className = `notification ${type} show`; setTimeout(() => el.classList.remove('show'), 3000); };
+    const handleImageLoad = (file, canvas, ctx, callback) => { const reader = new FileReader(); reader.onload = e => { const img = new Image(); img.onload = () => { canvas.width = img.width; canvas.height = img.height; ctx.drawImage(img, 0, 0); canvas.classList.remove('hidden'); callback(img); }; img.src = e.target.result; }; reader.readAsDataURL(file); };
+    function setupHillCipherUI(sizeGroupName, keyInputId, matrixDisplayId) {
+        const sizeRadios = document.querySelectorAll(`input[name="${sizeGroupName}"]`);
+        const keyInput = getEl(keyInputId);
+        const matrixDisplay = getEl(matrixDisplayId);
+        function updateUI() {
+            const size = parseInt(document.querySelector(`input[name="${sizeGroupName}"]:checked`).value);
+            keyInput.maxLength = size * size;
+            keyInput.placeholder = `e.g., ${'GYBNPQRDA'.substring(0,size*size)}`;
+            keyInput.value = '';
+            displayMatrix(null, matrixDisplay);
+        }
+        function displayMatrix(matrix, element) {
+            if (!matrix) { element.innerHTML = `<span class="text-gray-500 text-sm">Enter a valid ${keyInput.maxLength}-letter key...</span>`; return; }
+            element.innerHTML = '';
+            matrix.forEach(row => { const rowDiv = document.createElement('div'); rowDiv.className = 'matrix-row'; row.forEach(cell => { const cellDiv = document.createElement('div'); cellDiv.className = 'matrix-cell'; cellDiv.textContent = cell; rowDiv.appendChild(cellDiv); }); element.appendChild(rowDiv); });
+        }
+        sizeRadios.forEach(radio => radio.addEventListener('change', updateUI));
+        keyInput.addEventListener('input', () => {
+            const size = parseInt(document.querySelector(`input[name="${sizeGroupName}"]:checked`).value);
+            const key = keyInput.value.toUpperCase().replace(/[^A-Z]/g, '');
+            keyInput.value = key;
+            if (key.length === size * size) { displayMatrix(hillCipher.getKeyMatrix(key, size), matrixDisplay); } else { displayMatrix(null, matrixDisplay); }
+        });
+        updateUI();
+    }
+
+    // --- INITIALIZATION ---
+    setupTabs();
+    setupHillCipherUI('hillSizeEncode', 'hillKey', 'keyMatrixDisplayEncode');
+    setupHillCipherUI('hillSizeDecode', 'hillKeyDecode', 'keyMatrixDisplayDecode');
+    getEl('coverImageUpload').addEventListener('change', e => e.target.files[0] && handleImageLoad(e.target.files[0], getEl('coverCanvas'), getEl('coverCanvas').getContext('2d'), img => coverImage = img));
+    getEl('stegoImageUpload').addEventListener('change', e => e.target.files[0] && handleImageLoad(e.target.files[0], getEl('extractCanvas'), getEl('extractCanvas').getContext('2d'), () => {}));
+});
+</script>
+
+</body>
+</html>
